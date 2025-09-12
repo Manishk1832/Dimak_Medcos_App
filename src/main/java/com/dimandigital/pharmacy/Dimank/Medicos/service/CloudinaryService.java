@@ -12,11 +12,19 @@ import java.util.Map;
 @Service
 @RequiredArgsConstructor
 public class CloudinaryService {
-    public final Cloudinary cloudinary;
 
-    public Map uploadFile(MultipartFile file) throws IOException{
-        return cloudinary.uploader().upload(file.getBytes(),
-        ObjectUtils.asMap("resource_type","auto"));
+    private final Cloudinary cloudinary;
+
+    public Map<String, Object> uploadFile(MultipartFile file) throws IOException {
+        if (file == null || file.isEmpty()) {
+            throw new IllegalArgumentException("File must not be null or empty");
+        }
+
+        return (Map<String, Object>) cloudinary.uploader().upload(
+                file.getBytes(),
+                ObjectUtils.asMap(
+                        "resource_type", "auto",
+                        "folder", "medicines" // optional: organizes uploads in a folder
+                ));
     }
-
 }

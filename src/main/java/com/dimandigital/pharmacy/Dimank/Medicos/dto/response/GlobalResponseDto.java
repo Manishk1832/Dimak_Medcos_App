@@ -9,5 +9,5 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 public class GlobalResponseDto {
     private String message;
-    private String statusCode;
+    private Integer statusCode;
 }

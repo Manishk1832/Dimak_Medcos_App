@@ -2,10 +2,7 @@ package com.dimandigital.pharmacy.Dimank.Medicos.entity;
 
 import com.dimandigital.pharmacy.Dimank.Medicos.entity.type.PrescriptionStatus;
 import jakarta.persistence.*;
-import lombok.AllArgsConstructor;
-import lombok.Getter;
-import lombok.NoArgsConstructor;
-import lombok.Setter;
+import lombok.*;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 import org.hibernate.annotations.UuidGenerator;
@@ -18,6 +15,7 @@ import java.util.UUID;
 @Setter
 @NoArgsConstructor
 @AllArgsConstructor
+@Builder
 @Table(name = "prescriptions")
 public class Prescription {
     @Id

@@ -6,11 +6,11 @@ import lombok.*;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 
-import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
 @Entity
+@Table(name = "promo_codes")
 @Getter
 @Setter
 @NoArgsConstructor
@@ -20,35 +20,39 @@ public class PromoCode {
 
     @Id
     @GeneratedValue
-    @Column(name = "promo_id", updatable = false, nullable = false)
-    private UUID promoId;
+    private UUID id;
 
+    @Column(nullable = false, unique = true, length = 40)
     private String code;
 
     @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
     private DiscountType discountType;
 
-    @Column(nullable = false, precision = 10, scale = 2)
-    private BigDecimal discountValue;
+    @Column(nullable = false)
+    private Double discountValue;
 
     @Column(nullable = true)
-    private BigDecimal minPurchase;
+    private Double maxDiscountAmount;
 
-    @Column(precision = 10, scale = 2,nullable = true)
-    private BigDecimal maxDiscount;
+    @Column(nullable = false)
+    private LocalDateTime validFrom;
 
-    private LocalDateTime expiryDate;
+    @Column(nullable = false)
+    private LocalDateTime validTo;
 
-    private Integer usageLimit;
+    @Column(nullable = false)
+    private Integer maxRedemptions;
 
-    private Integer perUserLimit;
+    @Column(nullable = false)
+    private Integer redemptionsUsed;
 
-    private UUID createdBy;
+    @Column(nullable = false)
+    private Boolean active;
 
     @CreationTimestamp
     private LocalDateTime createdAt;
 
     @UpdateTimestamp
     private LocalDateTime updatedAt;
-
 }

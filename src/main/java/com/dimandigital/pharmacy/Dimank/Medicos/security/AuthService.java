@@ -2,109 +2,155 @@ package com.dimandigital.pharmacy.Dimank.Medicos.security;
 
 import com.dimandigital.pharmacy.Dimank.Medicos.dto.request.LoginRequestDto;
 import com.dimandigital.pharmacy.Dimank.Medicos.dto.request.RegisterRequestDto;
-import com.dimandigital.pharmacy.Dimank.Medicos.dto.response.LoginResponseDto;
-import com.dimandigital.pharmacy.Dimank.Medicos.dto.response.LogoutResponseDto;
-import com.dimandigital.pharmacy.Dimank.Medicos.dto.response.RegisterResponseDto;
+import com.dimandigital.pharmacy.Dimank.Medicos.dto.response.*;
 import com.dimandigital.pharmacy.Dimank.Medicos.entity.User;
+import com.dimandigital.pharmacy.Dimank.Medicos.entity.type.Role;
 import com.dimandigital.pharmacy.Dimank.Medicos.repository.UserRepository;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.AllArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.hibernate.sql.Delete;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import com.dimandigital.pharmacy.Dimank.Medicos.util.Messages;
+
+import java.awt.print.Pageable;
+import java.util.List;
+import java.util.UUID;
 
 @Slf4j
 @Service
 @AllArgsConstructor
 public class AuthService {
-   private final AuthenticationManager authenticationManager;
-   private final AuthUtil authUtil;
-   private final UserRepository userRepository;
-   private final PasswordEncoder passwordEncoder;
+    private final AuthenticationManager authenticationManager;
+    private final AuthUtil authUtil;
+    private final UserRepository userRepository;
+    private final PasswordEncoder passwordEncoder;
 
-    public LoginResponseDto login(LoginRequestDto loginRequestDto,HttpServletResponse response){
+    // login --user
+    public LoginResponseDto login(LoginRequestDto loginRequestDto, HttpServletResponse response) {
         log.info("Login attempt for email: {}", loginRequestDto.getEmail());
 
         Authentication authentication = authenticationManager.authenticate(
                 new UsernamePasswordAuthenticationToken(
                         loginRequestDto.getEmail(),
-                        loginRequestDto.getPassword()
-                )
-        );
+                        loginRequestDto.getPassword()));
 
         String email = authentication.getName();
+
         User user = userRepository.findByEmail(email)
-                .orElseThrow(() -> new RuntimeException("User not found after authentication"));
+                .orElseThrow(() -> new RuntimeException(Messages.ERR_AUTH_USER_NOT_FOUND));
+
+        if (!user.getActive()) {
+            throw new RuntimeException("Your account is blocked. Please contact support");
+        }
 
         String accessToken = authUtil.generateAccessToken(user);
         String refreshToken = authUtil.generateRefreshToken(user);
 
-        CookieUtil.addCookie(response,"access_token",accessToken,60);
-        CookieUtil.addCookie(response,"refresh_token",refreshToken,7 * 24 * 60 * 60);
+        CookieUtil.addCookie(response, "access_token", accessToken, 60 * 60 * 1000);
+        CookieUtil.addCookie(response, "refresh_token", refreshToken, 7 * 24 * 60 * 60);
 
         return new LoginResponseDto(
                 user.getUserId(),
                 accessToken,
                 refreshToken,
-                "Login Successfully"
-        );
+                Messages.OK);
     }
 
-   public RegisterResponseDto register(RegisterRequestDto registerRequestDto,HttpServletResponse response){
-     User user = userRepository.findByEmail(registerRequestDto.getEmail()).orElse(null);
-        if (user!=null){
-         throw  new IllegalArgumentException("User already Exist");
+    // register --user
+    public RegisterResponseDto register(RegisterRequestDto registerRequestDto, HttpServletResponse response) {
+        User user = userRepository.findByEmail(registerRequestDto.getEmail()).orElse(null);
+        if (user != null) {
+            throw new IllegalArgumentException("User already Exist");
         }
-      user = userRepository.save(User.builder()
-              .email(registerRequestDto.getEmail())
-              .name(registerRequestDto.getName())
-              .mobileNumber(registerRequestDto.getMobileNumber())
-              .alterNateMobileNumber(registerRequestDto.getAlternateNumber())
-                      .password(passwordEncoder.encode(registerRequestDto.getPassword()))
-              .build()
-      );
+        user = userRepository.save(User.builder()
+                .email(registerRequestDto.getEmail())
+                .name(registerRequestDto.getName())
+                .mobileNumber(registerRequestDto.getMobileNumber())
+                .alterNateMobileNumber(registerRequestDto.getAlternateNumber())
+                .password(passwordEncoder.encode(registerRequestDto.getPassword()))
+                .build());
 
-     String accessToken = authUtil.generateAccessToken(user);
-     String refreshToken = authUtil.generateRefreshToken(user);
+        String accessToken = authUtil.generateAccessToken(user);
+        String refreshToken = authUtil.generateRefreshToken(user);
 
-       CookieUtil.addCookie(response,"access_token",accessToken,60);
-       CookieUtil.addCookie(response,"refresh_token",refreshToken,7 * 24 * 60 * 60);
+        CookieUtil.addCookie(response, "access_token", accessToken, 60 * 60 * 1000);
+        CookieUtil.addCookie(response, "refresh_token", refreshToken, 7 * 24 * 60 * 60);
 
+        return new RegisterResponseDto(user.getUserId(), accessToken, refreshToken, Messages.CREATED);
 
-       return  new RegisterResponseDto(user.getUserId(),accessToken,refreshToken,"Signup Successfully");
+    }
 
-   }
+    // logout --user
+    public LogoutResponseDto logout(HttpServletResponse response) {
+        CookieUtil.deleteCookie(response, "access_token");
+        CookieUtil.deleteCookie(response, "refresh_token");
+        return new LogoutResponseDto(Messages.OK, 200);
+    }
 
-   public LogoutResponseDto  logout(HttpServletResponse response){
-       CookieUtil.deleteCookie(response, "access_token");
-       CookieUtil.deleteCookie(response, "refresh_token");
-       return new LogoutResponseDto("Logged out successfully","200");
-   }
-
-   public void deleteMyAccount (HttpServletResponse response){
+    // delete --account
+    public void deleteMyAccount(HttpServletResponse response) {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
         String email = auth.getName();
-
-        User user = userRepository.findByEmail(email).orElseThrow(()-> new RuntimeException("User not Found"));
-
+        User user = userRepository.findByEmail(email)
+                .orElseThrow(() -> new RuntimeException(Messages.ERR_AUTH_USER_NOT_FOUND));
         userRepository.delete(user);
-       CookieUtil.deleteCookie(response, "access_token");
-       CookieUtil.deleteCookie(response, "refresh_token");
+        CookieUtil.deleteCookie(response, "access_token");
+        CookieUtil.deleteCookie(response, "refresh_token");
 
+    }
 
+    // get all Users --only for admin
+    public Page<UsersResponseDto> getAllUser(Integer page, Integer size) {
+        PageRequest pageable = PageRequest.of(page, size, Sort.by("createdAt").descending());
+        return userRepository.findAll(pageable)
+                .map(user -> new UsersResponseDto(
+                        user.getUserId().toString(),
+                        user.getName(),
+                        user.getEmail(),
+                        user.getRole().name(),
+                        user.getCreatedAt().toString()));
+    }
 
+    // update user Role --only for admin
+    public GlobalResponseDto updateUserRole(UUID userId, Role role) {
+        User user = userRepository.findByUserId(userId).orElse(null);
+        if (user == null) {
+            return new GlobalResponseDto(Messages.ERR_AUTH_USER_NOT_FOUND, 404);
+        }
+        user.setRole(role);
+        userRepository.save(user);
+        return new GlobalResponseDto(Messages.UPDATED, 200);
 
+    }
 
-   }
+    // block user --only for admin
+    public GlobalResponseDto blockUser(UUID userId) {
+        User user = userRepository.findByUserId(userId).orElse(null);
+        if (user == null) {
+            return new GlobalResponseDto(Messages.ERR_AUTH_USER_NOT_FOUND, 404);
+        }
+        user.setActive(false);
+        userRepository.save(user);
+        return new GlobalResponseDto(Messages.UPDATED, 200);
+    }
 
-
-
-
-
+    // unblock user --only for admin
+    public GlobalResponseDto unblockUser(UUID userId) {
+        User user = userRepository.findByUserId(userId).orElse(null);
+        if (user == null) {
+            return new GlobalResponseDto(Messages.ERR_AUTH_USER_NOT_FOUND, 404);
+        }
+        user.setActive(true);
+        userRepository.save(user);
+        return new GlobalResponseDto(Messages.UPDATED, 200);
+    }
 
 }
